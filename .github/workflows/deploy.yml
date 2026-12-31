@@ -1,0 +1,46 @@
+name: Deploy StormClaim front end
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: {}
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check JavaScript syntax
+        run: node --check frontend/app.js
+
+      - name: Build config.js from repository secrets
+        env:
+          IUPS_URL: ${{ secrets.IUPS_URL }}
+          RAI_URL: ${{ secrets.RAI_URL }}
+          RIPS_URL: ${{ secrets.RIPS_URL }}
+          UIPS_URL: ${{ secrets.UIPS_URL }}
+          DIPS_URL: ${{ secrets.DIPS_URL }}
+          APPINSIGHTS_CONNECTION_STRING: ${{ secrets.APPINSIGHTS_CONNECTION_STRING }}
+        run: |
+          node -e '
+            const e = process.env;
+            const cfg = {
+              MOCK: false,
+              IUPS_URL: e.IUPS_URL || "", RAI_URL: e.RAI_URL || "", RIPS_URL: e.RIPS_URL || "",
+              UIPS_URL: e.UIPS_URL || "", DIPS_URL: e.DIPS_URL || "",
+              APPINSIGHTS_CONNECTION_STRING: e.APPINSIGHTS_CONNECTION_STRING || "",
+              USER_ID: 20871, USER_NAME: "A. Khan"
+            };
+            require("fs").writeFileSync("frontend/config.js",
+              "window.STORMCLAIM_CONFIG = " + JSON.stringify(cfg, null, 2) + ";\n");
+          '
+          echo "config.js created (values hidden)."
+
+      - name: Deploy to Azure Storage static website
+        env:
+          AZURE_STORAGE_CONNECTION_STRING: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
+        run: |
+          az storage blob upload-batch \
+            --connection-string "$AZURE_STORAGE_CONNECTION_STRING" \
