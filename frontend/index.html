@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StormClaim – Upload evidence</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Crect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%231e7276%22/%3E%3Ctext x=%2250%22 y=%2268%22 font-size=%2256%22 text-anchor=%22middle%22 fill=%22white%22 font-family=%22Arial%22%3ES%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Endpoint URLs and the Application Insights connection string.
+       config.js is created by the GitHub Actions pipeline from repository secrets.
+       For local testing, copy config.example.js to config.js and fill it in. -->
+  <script src="config.js"></script>
+  <!-- Application Insights JavaScript SDK (advanced feature: monitoring) -->
+  <script src="https://js.monitor.azure.com/scripts/b/ai.3.gbl.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⛈</span>
+      <span>StormClaim</span>
+    </div>
+    <nav aria-label="Main">
+      <a href="#claim">My claims</a>
+      <a href="#upload">Upload</a>
+      <a href="#help">Help</a>
+    </nav>
+    <div class="user" title="Signed-in user (demo)">
+      <span id="userBadge">A. Khan</span>
+      <span class="avatar" aria-hidden="true">AK</span>
+    </div>
+  </header>
+
+  <div id="setupBanner" class="banner" hidden>
+    The API endpoints are not set yet. Fill in <code>config.js</code> (see README) or set <code>MOCK: true</code> to try the page without Azure.
+  </div>
+  <div id="mockBanner" class="banner banner-info" hidden>
+    Demo mode: data is stored only in this browser, not in Azure.
+  </div>
+
+  <main>
+    <section id="claim" class="claim-head">
+      <div>
+        <h1>Claim <span id="claimTitle">CLM-104233</span>: Storm damage</h1>
+        <p class="muted">Status: Open · Date of loss: 9 Nov 2026</p>
+      </div>
+      <form id="claimForm" class="claim-picker">
+        <label for="claimId">Claim ID</label>
+        <input id="claimId" name="claimId" value="CLM-104233" pattern="[A-Za-z0-9-]{3,20}" required>
+        <button type="submit" class="btn">Load</button>
+      </form>
+    </section>
+
+    <section id="upload" class="upload-grid" aria-labelledby="uploadHeading">
+      <h2 id="uploadHeading" class="sr-only">Upload evidence</h2>
+      <label id="dropZone" class="dropzone" for="fileInput" tabindex="0">
+        <span class="drop-icon" aria-hidden="true">⇪</span>
+        <span id="dropText" class="drop-title">Drop photos or PDFs here, or click to choose</span>
+        <span class="muted">JPEG, PNG or PDF · 25 MB maximum per file</span>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,application/pdf" hidden>
+      </label>
+
+      <form id="uploadForm" class="upload-form">
+        <label for="evidenceType">Evidence type</label>
+        <select id="evidenceType" name="evidenceType">
+          <option value="photo">Photo</option>
+          <option value="quote">Repair quote</option>
+          <option value="invoice">Invoice</option>
+        </select>
+
+        <label for="caption">Caption</label>
+        <input id="caption" name="caption" maxlength="120" placeholder="e.g. Roof, north side">
+
+        <button id="uploadBtn" type="submit" class="btn btn-primary">Upload</button>
+        <p class="hint muted">Calls <strong>IUPS</strong> (POST) on the Logic App.</p>
+      </form>
+    </section>
+
+    <section aria-labelledby="filesHeading">
+      <div class="files-head">
+        <h2 id="filesHeading">Uploaded files</h2>
+        <button id="refreshBtn" class="btn btn-small" type="button">Refresh</button>
+      </div>
+      <p class="hint muted">The list comes from <strong>RAI</strong> (GET); each preview link comes from <strong>RIPS</strong> as a time-limited SAS link.</p>
+      <div id="fileList" class="file-list" aria-live="polite"></div>
+    </section>
+
+    <section id="help" class="help">
+      <h2>Help</h2>
+      <p>Upload clear photos of the damage and any repair quotes. A claims handler reviews each file and updates its status.</p>
+    </section>
+  </main>
+
+  <!-- Edit dialog (UIPS) -->
+  <dialog id="editDialog">
+    <form method="dialog" id="editForm">
+      <h3>Edit evidence</h3>
+      <p id="editName" class="muted"></p>
+      <label for="editCaption">Caption</label>
+      <input id="editCaption" maxlength="120">
+      <label for="editStatus">Review status</label>
+      <select id="editStatus">
+        <option value="pending">Pending</option>
+        <option value="reviewed">Reviewed</option>
+        <option value="more-info">More info needed</option>
+      </select>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn" type="submit">Cancel</button>
+        <button value="save" class="btn btn-primary" type="submit">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete dialog (DIPS) -->
+  <dialog id="deleteDialog">
+    <form method="dialog">
+      <h3>Delete this file?</h3>
+      <p id="deleteName" class="muted"></p>
+      <p>This removes the file from Blob Storage and its record from Cosmos DB.</p>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn" type="submit">Cancel</button>
+        <button value="delete" class="btn btn-danger" type="submit">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="muted">StormClaim · COM682 Cloud Native Development · Md Marjan Ahmed Anas (B00997296)</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
