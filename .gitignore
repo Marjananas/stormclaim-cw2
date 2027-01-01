@@ -1,0 +1,4 @@
+# Contains the Logic App URLs with their secret signatures – never commit it.
+frontend/config.js
+.DS_Store
+Thumbs.db
